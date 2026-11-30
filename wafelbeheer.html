@@ -39,6 +39,23 @@
         .card.info { border-left-color: var(--primary); }
         .card h3 { margin: 0 0 5px 0; color: #7f8c8d; font-size: 0.85rem; }
         .card p { margin: 0; font-size: 1.5rem; font-weight: bold; color: var(--primary); }
+        .filter-row { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+        .filter-row label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .filter-row select, .manual-form input, .manual-form select { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 4px; box-sizing: border-box; font: inherit; }
+        .manual-form { max-width: 760px; }
+        .manual-form .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+        .manual-form .form-field { margin-bottom: 14px; }
+        .manual-form .form-field label { display: block; font-weight: bold; margin-bottom: 5px; }
+        .manual-product-row { display: grid; grid-template-columns: 1fr 100px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .manual-total { font-weight: bold; font-size: 1.2rem; margin: 16px 0; }
+        .podium { display: flex; align-items: end; justify-content: center; gap: 12px; min-height: 220px; padding: 12px 10px 0; }
+        .podium-place { display: flex; flex-direction: column; justify-content: end; align-items: center; width: min(30%, 180px); text-align: center; }
+        .podium-name { font-weight: bold; overflow-wrap: anywhere; min-height: 2.5em; }
+        .podium-amount { color: var(--primary); margin: 6px 0; }
+        .podium-step { display: flex; align-items: center; justify-content: center; width: 100%; color: white; font-size: 1.5rem; font-weight: bold; border-radius: 6px 6px 0 0; }
+        .podium-first .podium-step { height: 110px; background: #d4a017; }
+        .podium-second .podium-step { height: 80px; background: #87939e; }
+        .podium-third .podium-step { height: 55px; background: #a66a3f; }
         
         /* Grafieken Grid Layout */
         .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-top: 20px; }
@@ -89,9 +106,17 @@
         <div class="container">
             <p><a class="btn" href="wafelmail.html" style="display:inline-block; text-decoration:none;">✉️ E-mails versturen</a></p>
             
+            <div class="filter-row">
+                <div style="width: 180px;">
+                    <label for="filter-jaar">Wafelverkoopjaar</label>
+                    <select id="filter-jaar"></select>
+                </div>
+            </div>
+
             <div class="tabs">
                 <button class="tab-btn active" id="btn-overzicht">📋 Bestellingen Overzicht</button>
                 <button class="tab-btn" id="btn-statistieken">📊 Statistieken & Grafieken</button>
+                <button class="tab-btn" id="btn-handmatig">➕ Handmatige bestelling</button>
             </div>
 
             <div id="tab-overzicht" class="tab-content active">
@@ -106,9 +131,11 @@
                     <button class="btn" id="export-wafel-btn" style="background-color: #2ecc71;">📥 Download Excel Lijst</button>
                 </div>
                 <div style="max-width: 300px; margin-top: 15px;">
-                    <label for="sort-betaald"><strong>Sorteer op betaaldstatus:</strong></label>
+                    <label for="sort-betaald"><strong>Sorteer lijst:</strong></label>
                     <select id="sort-betaald" style="width:100%; padding:8px; margin-top:5px;">
                         <option value="standaard">Standaard</option>
+                        <option value="lid-naam">Lidnaam (slim alfabetisch)</option>
+                        <option value="koper-naam">Kopernaam (A-Z)</option>
                         <option value="betaald-eerst">Betaald eerst</option>
                         <option value="onbetaald-eerst">Niet betaald eerst</option>
                     </select>
@@ -136,6 +163,7 @@
             </div>
 
             <div id="tab-statistieken" class="tab-content">
+                <p id="statistieken-jaar" aria-live="polite"></p>
                 <div class="stats-grid">
                     <div class="card info"><h3>Aantal Bestellingen</h3><p id="stat-aantal-bestellingen">0</p></div>
                     <div class="card money"><h3>Nog te ontvangen</h3><p id="stat-nog-te-ontvangen">€ 0,00</p></div>
@@ -143,6 +171,10 @@
                 </div>
 
                 <div class="charts-grid">
+                    <div class="chart-box">
+                        <h4>Top 3 leden op verkochte omzet</h4>
+                        <div id="top-leden-podium" class="podium"></div>
+                    </div>
                     <div class="chart-box">
                         <h4>Aantal verkochte pakken per turngroep</h4>
                         <canvas id="groepChart"></canvas>
@@ -161,8 +193,45 @@
                     <h3 style="margin:0;">Verkochte producten per lid</h3>
                     <button class="btn" id="export-lidproducten-btn" style="background-color:#2ecc71;">📥 Download ledenoverzicht (Excel)</button>
                 </div>
-                <p>Bestellingen van dezelfde naam worden samengevoegd, ongeacht hoofdletters. Leden staan alfabetisch per groep.</p>
+                <p>Bestellingen van dezelfde naam worden samengevoegd, ook bij accenten of omgewisselde voor- en achternaam. Typfouten blijven afzonderlijke namen. Leden staan alfabetisch per groep.</p>
                 <div id="lidproducten-overzicht" class="table-responsive"></div>
+            </div>
+
+            <div id="tab-handmatig" class="tab-content">
+                <h2>Handmatige bestelling toevoegen</h2>
+                <p>Deze bestelling wordt opgeslagen in het geselecteerde wafelverkoopjaar. Er wordt geen bevestigingsmail verstuurd.</p>
+                <form id="handmatige-bestelling-form" class="manual-form">
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="manual-datum">Besteldatum</label>
+                            <input type="date" id="manual-datum" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="manual-koper">Naam koper</label>
+                            <input type="text" id="manual-koper" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="manual-email">E-mailadres (optioneel)</label>
+                            <input type="email" id="manual-email">
+                        </div>
+                        <div class="form-field">
+                            <label for="manual-tel">Telefoonnummer (optioneel)</label>
+                            <input type="tel" id="manual-tel">
+                        </div>
+                        <div class="form-field">
+                            <label for="manual-lid">Naam lid</label>
+                            <input type="text" id="manual-lid" required>
+                        </div>
+                        <div class="form-field">
+                            <label for="manual-groep">Groep (optioneel)</label>
+                            <input type="text" id="manual-groep">
+                        </div>
+                    </div>
+                    <h3>Producten (prijs: € 3,00 per pak)</h3>
+                    <div id="manual-producten"></div>
+                    <p class="manual-total">Totaal: <span id="manual-totaal">€ 0,00</span></p>
+                    <button class="btn" type="submit">Bestelling opslaan</button>
+                </form>
             </div>
 
         </div>
@@ -170,7 +239,7 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -187,6 +256,8 @@
         const auth = getAuth(app);
 
         let alleBestellingen = [];
+        let geselecteerdJaar = String(new Date().getFullYear());
+        let jaarFilterGeinitialiseerd = false;
         let groepChartInstance = null;
         let productChartInstance = null;
         let groepProductChartInstances = [];
@@ -205,11 +276,108 @@
             return String(a || '').localeCompare(String(b || ''), undefined, { sensitivity: 'base' });
         }
 
+        function naamSorteersleutel(naam) {
+            return String(naam || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLocaleLowerCase()
+                .trim()
+                .split(/\s+/)
+                .sort(compareStrings)
+                .join(' ');
+        }
+
+        function naamAfstand(a, b) {
+            let vorigeRij = Array.from({ length: b.length + 1 }, (_, index) => index);
+            for (let rij = 1; rij <= a.length; rij++) {
+                const huidigeRij = [rij];
+                for (let kolom = 1; kolom <= b.length; kolom++) {
+                    huidigeRij[kolom] = Math.min(
+                        huidigeRij[kolom - 1] + 1,
+                        vorigeRij[kolom] + 1,
+                        vorigeRij[kolom - 1] + (a[rij - 1] === b[kolom - 1] ? 0 : 1)
+                    );
+                }
+                vorigeRij = huidigeRij;
+            }
+            return vorigeRij[b.length];
+        }
+
+        function maakSlimmeNaamRangen(bestellingen) {
+            const sleutels = [...new Set(bestellingen.map(bestelling => naamSorteersleutel(bestelling.gekoppeldLidNaam)).filter(Boolean))]
+                .sort(compareStrings);
+            const rangen = new Map();
+            let rang = -1;
+            let vorigeSleutel = '';
+            sleutels.forEach(sleutel => {
+                const toegestaneAfstand = Math.min(sleutel.length, vorigeSleutel.length) >= 16 ? 2 : 1;
+                if (!vorigeSleutel || naamAfstand(vorigeSleutel, sleutel) > toegestaneAfstand) rang++;
+                rangen.set(sleutel, rang);
+                vorigeSleutel = sleutel;
+            });
+            return rangen;
+        }
+
+        function getBestellingJaar(bestelling) {
+            const explicietJaar = Number(bestelling.jaar);
+            if (Number.isInteger(explicietJaar) && explicietJaar >= 2000 && explicietJaar <= 9999) return String(explicietJaar);
+            const idJaar = String(bestelling.bestelId || '').match(/^WAFEL-(\d{4})-/);
+            if (idJaar) return idJaar[1];
+            const datumJaar = String(bestelling.datum || '').match(/^(\d{4})-/);
+            return datumJaar ? datumJaar[1] : '';
+        }
+
+        function getBestellingenVanJaar() {
+            return alleBestellingen.filter(bestelling => getBestellingJaar(bestelling) === geselecteerdJaar);
+        }
+
+        function updateJaarFilter() {
+            const select = document.getElementById('filter-jaar');
+            const beschikbareJaren = new Set(alleBestellingen.map(getBestellingJaar).filter(Boolean));
+            const huidigJaar = String(new Date().getFullYear());
+            beschikbareJaren.add(huidigJaar);
+            const jaren = [...beschikbareJaren].sort((a, b) => Number(b) - Number(a));
+            if (!jaarFilterGeinitialiseerd && alleBestellingen.length > 0) {
+                geselecteerdJaar = alleBestellingen.some(bestelling => getBestellingJaar(bestelling) === huidigJaar)
+                    ? huidigJaar
+                    : jaren.find(jaar => alleBestellingen.some(bestelling => getBestellingJaar(bestelling) === jaar)) || huidigJaar;
+                jaarFilterGeinitialiseerd = true;
+            }
+            if (!jaren.includes(geselecteerdJaar)) geselecteerdJaar = jaren[0];
+            select.innerHTML = jaren.map(jaar => `<option value="${jaar}">${jaar}</option>`).join('');
+            select.value = geselecteerdJaar;
+            const datumInput = document.getElementById('manual-datum');
+            if (!datumInput.value || datumInput.dataset.year !== geselecteerdJaar) {
+                datumInput.value = `${geselecteerdJaar}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+                if (Number(datumInput.value.slice(0, 4)) !== Number(geselecteerdJaar)) datumInput.value = `${geselecteerdJaar}-01-01`;
+                datumInput.dataset.year = geselecteerdJaar;
+            }
+        }
+
         // --- TAB SWITCH LOGICA ---
         document.getElementById('btn-overzicht').addEventListener('click', () => switchTab('tab-overzicht', 'btn-overzicht'));
         document.getElementById('btn-statistieken').addEventListener('click', () => switchTab('tab-statistieken', 'btn-statistieken'));
+        document.getElementById('btn-handmatig').addEventListener('click', () => switchTab('tab-handmatig', 'btn-handmatig'));
         document.getElementById('sort-betaald').addEventListener('change', renderWafelDashboard);
         document.getElementById('export-lidproducten-btn').addEventListener('click', exportLidProductenToExcel);
+        document.getElementById('filter-jaar').addEventListener('change', (event) => {
+            geselecteerdJaar = event.target.value;
+            updateJaarFilter();
+            renderWafelDashboard();
+            updateGrafieken();
+        });
+        document.getElementById('handmatige-bestelling-form').addEventListener('submit', voegHandmatigeBestellingToe);
+        document.getElementById('manual-producten').addEventListener('input', berekenHandmatigeTotaal);
+
+        Object.entries(productNamen).forEach(([id, naam]) => {
+            document.getElementById('manual-producten').insertAdjacentHTML('beforeend', `
+                <label class="manual-product-row">
+                    <span>${escapeHtml(naam)}</span>
+                    <input type="number" min="0" step="1" value="0" data-product-id="${id}" aria-label="Aantal ${escapeHtml(naam)}">
+                </label>
+            `);
+        });
+        updateJaarFilter();
 
         function switchTab(tabId, btnId) {
             document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
@@ -246,7 +414,8 @@
         function startWafelSync() {
             onSnapshot(collection(db, "wafel_bestellingen"), (snapshot) => {
                 alleBestellingen = [];
-                snapshot.forEach(doc => { alleBestellingen.push(doc.data()); });
+                snapshot.forEach(bestellingDoc => { alleBestellingen.push({ ...bestellingDoc.data(), firestoreId: bestellingDoc.id }); });
+                updateJaarFilter();
                 renderWafelDashboard();
                 if (document.getElementById('tab-statistieken').classList.contains('active')) {
                     updateGrafieken();
@@ -258,12 +427,24 @@
         function renderWafelDashboard() {
             const tbody = document.getElementById('wafel-tbody');
             tbody.innerHTML = '';
-            const gesorteerdeBestellingen = [...alleBestellingen];
+            const jaarBestellingen = getBestellingenVanJaar();
+            const gesorteerdeBestellingen = [...jaarBestellingen];
             const sorteerOptie = document.getElementById('sort-betaald').value;
             if (sorteerOptie === 'betaald-eerst') {
                 gesorteerdeBestellingen.sort((a, b) => Number(!!b.betaaldStatus) - Number(!!a.betaaldStatus));
             } else if (sorteerOptie === 'onbetaald-eerst') {
                 gesorteerdeBestellingen.sort((a, b) => Number(!!a.betaaldStatus) - Number(!!b.betaaldStatus));
+            } else if (sorteerOptie === 'lid-naam') {
+                const naamRangen = maakSlimmeNaamRangen(gesorteerdeBestellingen);
+                gesorteerdeBestellingen.sort((a, b) => {
+                    const naamA = naamSorteersleutel(a.gekoppeldLidNaam);
+                    const naamB = naamSorteersleutel(b.gekoppeldLidNaam);
+                    return (naamRangen.get(naamA) ?? Number.MAX_SAFE_INTEGER) - (naamRangen.get(naamB) ?? Number.MAX_SAFE_INTEGER)
+                        || compareStrings(naamA, naamB)
+                        || compareStrings(a.bestelId, b.bestelId);
+                });
+            } else if (sorteerOptie === 'koper-naam') {
+                gesorteerdeBestellingen.sort((a, b) => compareStrings(a.koperNaam, b.koperNaam) || compareStrings(a.bestelId, b.bestelId));
             }
 
             let totaalDozen = 0;
@@ -287,22 +468,22 @@
 
                 tbody.innerHTML += `
                     <tr>
-                        <td><strong>${b.bestelId}</strong><br><small>${b.datum}</small></td>
-                        <td>${b.koperNaam}<br><small>📱 ${b.koperTel}</small></td>
-                        <td><strong>${b.gekoppeldLidNaam}</strong><br><small>(${b.gekoppeldLidGroep || 'Geen groep'})</small></td>
+                        <td><strong>${escapeHtml(String(b.bestelId || ''))}</strong><br><small>${escapeHtml(String(b.datum || ''))}</small></td>
+                        <td>${escapeHtml(String(b.koperNaam || ''))}<br><small>📱 ${escapeHtml(String(b.koperTel || ''))}</small></td>
+                        <td><strong>${escapeHtml(String(b.gekoppeldLidNaam || ''))}</strong><br><small>(${escapeHtml(String(b.gekoppeldLidGroep || 'Geen groep'))})</small></td>
                         <td>${inhoudHTML}</td>
                         <td>€ ${(b.totaalBedrag || 0).toFixed(2)}</td>
-                        <td><button class="btn-status ${b.betaaldStatus ? 'status-yes' : 'status-no'}" data-id="${b.bestelId}" data-field="betaaldStatus">${b.betaaldStatus ? 'Ja ✅' : 'Nee ❌'}</button></td>
-                        <td><textarea class="order-notes" data-id="${escapeHtml(String(b.bestelId || ''))}" rows="2" placeholder="Bijv. deels betaald" aria-label="Notitie bij bestelling ${escapeHtml(String(b.bestelId || ''))}">${escapeHtml(b.notities || '')}</textarea></td>
+                        <td><button class="btn-status ${b.betaaldStatus ? 'status-yes' : 'status-no'}" data-id="${escapeHtml(String(b.firestoreId || b.bestelId || ''))}" data-field="betaaldStatus">${b.betaaldStatus ? 'Ja ✅' : 'Nee ❌'}</button></td>
+                        <td><textarea class="order-notes" data-id="${escapeHtml(String(b.firestoreId || b.bestelId || ''))}" rows="2" placeholder="Bijv. deels betaald" aria-label="Notitie bij bestelling ${escapeHtml(String(b.bestelId || ''))}">${escapeHtml(b.notities || '')}</textarea></td>
                         <td style="text-align: center;">
-                            <button class="btn-delete" data-id="${b.bestelId}" data-koper="${b.koperNaam}" title="Bestelling verwijderen">🗑️</button>
+                            <button class="btn-delete" data-id="${escapeHtml(String(b.firestoreId || b.bestelId || ''))}" data-bestel-id="${escapeHtml(String(b.bestelId || ''))}" data-koper="${escapeHtml(String(b.koperNaam || ''))}" title="Bestelling verwijderen">🗑️</button>
                         </td>
                     </tr>
                 `;
             });
 
-            if (alleBestellingen.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8">Nog geen bestellingen gevonden.</td></tr>';
+            if (jaarBestellingen.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8">Geen bestellingen gevonden voor ${escapeHtml(geselecteerdJaar)}.</td></tr>`;
             }
 
             document.getElementById('stat-totaal-dozen').innerText = totaalDozen;
@@ -314,13 +495,14 @@
                 btn.addEventListener('click', async (e) => {
                     const id = e.currentTarget.dataset.id;
                     const veld = e.currentTarget.dataset.field;
-                    const huidigeBestelling = alleBestellingen.find(b => b.bestelId === id);
+                    const huidigeBestelling = alleBestellingen.find(b => (b.firestoreId || b.bestelId) === id);
+                    if (!huidigeBestelling) return;
                     const nieuweStatus = !huidigeBestelling[veld];
 
                     try {
                         await updateDoc(doc(db, "wafel_bestellingen", id), { [veld]: nieuweStatus });
 
-                        if (veld === 'betaaldStatus' && nieuweStatus === true) {
+                        if (veld === 'betaaldStatus' && nieuweStatus === true && !huidigeBestelling.handmatigIngevoerd) {
                             const response = await fetch('/.netlify/functions/stuur-betaling-ontvangen', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
@@ -359,10 +541,11 @@
             tbody.querySelectorAll('.btn-delete').forEach(btn => {
                 btn.addEventListener('click', async (e) => {
                     const id = e.currentTarget.dataset.id;
+                    const bestelId = e.currentTarget.dataset.bestelId;
                     const koper = e.currentTarget.dataset.koper;
                     
                     // Verificatie 1: Vraag of ze het zeker weten
-                    const check1 = confirm(`Weet je zeker dat je bestelling ${id} van ${koper} wilt verwijderen?`);
+                    const check1 = confirm(`Weet je zeker dat je bestelling ${bestelId} van ${koper} wilt verwijderen?`);
                     
                     if (check1) {
                         // Verificatie 2: Tweede extra waarschuwing
@@ -371,7 +554,7 @@
                         if (check2) {
                             try {
                                 await deleteDoc(doc(db, "wafel_bestellingen", id));
-                                alert(`Bestelling ${id} succesvol verwijderd.`);
+                                alert(`Bestelling ${bestelId} succesvol verwijderd.`);
                             } catch (error) {
                                 alert("Fout bij het verwijderen: " + error.message);
                             }
@@ -383,15 +566,24 @@
 
         // --- STATISTIEKEN BEREKENEN & GRAFIEKEN UPDATEN (TAB 2) ---
         function updateGrafieken() {
+            const jaarBestellingen = getBestellingenVanJaar();
             let totaleOmzet = 0;
             let totaalBetaald = 0;
-            let aantalBestellingen = alleBestellingen.length;
+            let aantalBestellingen = jaarBestellingen.length;
             const dataPerGroep = new Map();
             const dataPerProduct = Object.fromEntries(Object.keys(productNamen).map(id => [id, 0]));
+            const omzetPerLid = new Map();
 
-            alleBestellingen.forEach(b => {
+            jaarBestellingen.forEach(b => {
                 totaleOmzet += b.totaalBedrag || 0;
                 if(b.betaaldStatus) totaalBetaald += b.totaalBedrag || 0;
+
+                const lidNaam = String(b.gekoppeldLidNaam || '').trim().replace(/\s+/g, ' ');
+                if (lidNaam) {
+                    const lidKey = naamSorteersleutel(lidNaam);
+                    if (!omzetPerLid.has(lidKey)) omzetPerLid.set(lidKey, { naam: lidNaam, omzet: 0 });
+                    omzetPerLid.get(lidKey).omzet += Number(b.totaalBedrag) || 0;
+                }
 
                 if (b.aantallen) {
                     const groep = String(b.gekoppeldLidGroep || '').trim() || "Geen groep gespecificeerd";
@@ -419,6 +611,8 @@
             document.getElementById('stat-aantal-bestellingen').innerText = aantalBestellingen;
             document.getElementById('stat-nog-te-ontvangen').innerText = `€ ${nogTeOntvangen.toFixed(2)}`;
             document.getElementById('stat-gem-bestelling').innerText = `€ ${gemBestelling.toFixed(2)}`;
+            document.getElementById('statistieken-jaar').innerText = `Overzicht voor wafelverkoopjaar ${geselecteerdJaar}`;
+            renderTopLedenPodium([...omzetPerLid.values()].sort((a, b) => b.omzet - a.omzet || compareStrings(a.naam, b.naam)).slice(0, 3));
 
             // Grafiek 1: verkochte pakken per groep
             const gesorteerdeGroepen = [...dataPerGroep.values()].sort((a, b) => compareStrings(a.naam, b.naam));
@@ -508,6 +702,89 @@
             renderLidProductenOverzicht();
         }
 
+        function renderTopLedenPodium(topLeden) {
+            const container = document.getElementById('top-leden-podium');
+            if (topLeden.length === 0) {
+                container.innerHTML = '<p>Geen verkoopgegevens voor dit jaar.</p>';
+                return;
+            }
+
+            const podiumVolgorde = [
+                { index: 1, klasse: 'podium-second' },
+                { index: 0, klasse: 'podium-first' },
+                { index: 2, klasse: 'podium-third' }
+            ];
+            container.innerHTML = podiumVolgorde
+                .filter(plaats => topLeden[plaats.index])
+                .map(plaats => {
+                    const lid = topLeden[plaats.index];
+                    return `<div class="podium-place ${plaats.klasse}">
+                        <div class="podium-name">${escapeHtml(lid.naam)}</div>
+                        <div class="podium-amount">€ ${lid.omzet.toFixed(2)}</div>
+                        <div class="podium-step">${plaats.index + 1}</div>
+                    </div>`;
+                }).join('');
+        }
+
+        function berekenHandmatigeTotaal() {
+            const totaal = [...document.querySelectorAll('#manual-producten input[data-product-id]')]
+                .reduce((som, input) => som + (Number(input.value) || 0), 0) * 3;
+            document.getElementById('manual-totaal').innerText = `€ ${totaal.toFixed(2)}`;
+            return totaal;
+        }
+
+        async function voegHandmatigeBestellingToe(event) {
+            event.preventDefault();
+            const datum = document.getElementById('manual-datum').value;
+            if (datum.slice(0, 4) !== geselecteerdJaar) {
+                alert(`De besteldatum moet in het geselecteerde wafelverkoopjaar ${geselecteerdJaar} vallen.`);
+                return;
+            }
+
+            const aantallen = {};
+            let totaalAantal = 0;
+            document.querySelectorAll('#manual-producten input[data-product-id]').forEach(input => {
+                const aantal = Number(input.value);
+                if (!Number.isInteger(aantal) || aantal < 0) return;
+                aantallen[input.dataset.productId] = aantal;
+                totaalAantal += aantal;
+            });
+            if (totaalAantal === 0) {
+                alert('Vul minstens één pak in om de bestelling op te slaan.');
+                return;
+            }
+
+            const firestoreRef = doc(collection(db, 'wafel_bestellingen'));
+            const bestellingData = {
+                bestelId: `WAFEL-${geselecteerdJaar}-MAN-${firestoreRef.id}`,
+                datum,
+                jaar: Number(geselecteerdJaar),
+                koperNaam: document.getElementById('manual-koper').value.trim(),
+                koperEmail: document.getElementById('manual-email').value.trim(),
+                koperTel: document.getElementById('manual-tel').value.trim(),
+                gekoppeldLidId: 'handmatig',
+                gekoppeldLidNaam: document.getElementById('manual-lid').value.trim(),
+                gekoppeldLidGroep: document.getElementById('manual-groep').value.trim(),
+                handmatigIngevoerd: true,
+                aantallen,
+                totaalBedrag: totaalAantal * 3,
+                betaaldStatus: false,
+                afgeleverdStatus: false,
+                notities: 'Handmatig toegevoegd door beheer'
+            };
+
+            try {
+                await setDoc(firestoreRef, bestellingData);
+                document.getElementById('handmatige-bestelling-form').reset();
+                document.querySelectorAll('#manual-producten input[data-product-id]').forEach(input => { input.value = 0; });
+                berekenHandmatigeTotaal();
+                updateJaarFilter();
+                alert(`Bestelling ${bestellingData.bestelId} is opgeslagen.`);
+            } catch (error) {
+                alert('De handmatige bestelling kon niet worden opgeslagen: ' + error.message);
+            }
+        }
+
         function renderGroepProductCharts(groepen, productIds) {
             groepProductChartInstances.forEach(chart => chart.destroy());
             groepProductChartInstances = [];
@@ -579,7 +856,7 @@
             const groepen = new Map();
             const productIds = new Set(Object.keys(productNamen));
 
-            alleBestellingen.forEach(bestelling => {
+            getBestellingenVanJaar().forEach(bestelling => {
                 const lidNaam = String(bestelling.gekoppeldLidNaam || '').trim().replace(/\s+/g, ' ');
                 if (!lidNaam || !bestelling.aantallen) return;
 
@@ -587,7 +864,7 @@
                 const groepKey = groepsnaam.toLocaleLowerCase();
                 if (!groepen.has(groepKey)) groepen.set(groepKey, { naam: groepsnaam, leden: new Map() });
                 const groep = groepen.get(groepKey);
-                const lidKey = lidNaam.toLocaleLowerCase();
+                const lidKey = naamSorteersleutel(lidNaam);
                 if (!groep.leden.has(lidKey)) {
                     groep.leden.set(lidKey, { naam: lidNaam, aantallen: Object.fromEntries([...productIds].map(id => [id, 0])) });
                 }
@@ -674,7 +951,7 @@
             const link = document.createElement("a");
             const downloadUrl = URL.createObjectURL(blob);
             link.setAttribute("href", downloadUrl);
-            link.setAttribute("download", `Wafelverkoop_Per_Lid_${new Date().getFullYear()}.csv`);
+            link.setAttribute("download", `Wafelverkoop_Per_Lid_${geselecteerdJaar}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
@@ -683,12 +960,12 @@
 
         // --- EXCEL DOWNLOAD CODE VOOR DE VOORZITTER ---
         function exportWafelsToExcel() {
-            if(alleBestellingen.length === 0) return alert("Geen data om te exporteren.");
-            
+            const jaarBestellingen = getBestellingenVanJaar();
+            if (jaarBestellingen.length === 0) return alert("Geen data om te exporteren voor dit jaar.");
             const headers = ["Bestelnummer", "Datum", "Naam Koper", "Email Koper", "Telefoon", "Gekoppeld Lid", "Groep", "Vanille", "Choco", "Wafelmix", "Truffels", "Zeevruchten", "Marsepein", "Frangipane", "Totaal Bedrag", "Betaald", "Notities"];
             let csvContent = "sep=;\n" + headers.join(";") + "\n";
 
-            alleBestellingen.forEach(b => {
+            jaarBestellingen.forEach(b => {
                 const row = [
                     b.bestelId, b.datum, b.koperNaam, b.koperEmail, b.koperTel, b.gekoppeldLidNaam, b.gekoppeldLidGroep,
                     b.aantallen?.vanille || 0,
@@ -708,7 +985,7 @@
             const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement("a");
             link.setAttribute("href", URL.createObjectURL(blob));
-            link.setAttribute("download", `Wafelverkoop_Overzicht_${new Date().getFullYear()}.csv`);
+            link.setAttribute("download", `Wafelverkoop_Overzicht_${geselecteerdJaar}.csv`);
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
